@@ -53,7 +53,7 @@ function levelLine(result: GameResult, outcome: Outcome): string | null {
   }
   // n は英字なので、後ろの助詞との間を空ける。
   const unit = result.game === 'nback' ? 'n ' : '段階';
-  const current = result.game === 'nback' ? `n = ${outcome.levelAfter}` : `段階 ${outcome.levelAfter}`;
+  const current = result.game === 'nback' ? ` n = ${outcome.levelAfter}` : `段階 ${outcome.levelAfter}`;
   if (outcome.levelAfter > outcome.levelBefore) {
     return `${unit}が ${outcome.levelAfter} に上がりました！`;
   }
