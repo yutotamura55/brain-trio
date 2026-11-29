@@ -72,8 +72,8 @@ export function NBackGame({
           <Text style={styles.text}>今の記号が {n} 個前と同じなら「同じ」を押します。違うときは何も押しません。</Text>
           <Text style={styles.text}>
             {sequence.length - n} 回のうち {MATCH_COUNT} 回が「同じ」です。
-            同じときに押せた割合と、違うときに押さなかった割合の平均が得点です。
           </Text>
+          <Text style={styles.text}>同じときに押せた割合と、違うときに押さなかった割合の平均が得点です。</Text>
           <Text style={styles.text}>得点が 8 割以上なら n が 1 つ上がり、5 割未満なら 1 つ下がります。</Text>
           <Button label="スタート" onPress={() => setStarted(true)} />
         </View>

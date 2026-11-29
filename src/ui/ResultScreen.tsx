@@ -51,14 +51,16 @@ function levelLine(result: GameResult, outcome: Outcome): string | null {
   if (result.game === 'cloud') {
     return null;
   }
-  const unit = result.game === 'nback' ? 'n' : '段階';
+  // n は英字なので、後ろの助詞との間を空ける。
+  const unit = result.game === 'nback' ? 'n ' : '段階';
+  const current = result.game === 'nback' ? `n = ${outcome.levelAfter}` : `段階 ${outcome.levelAfter}`;
   if (outcome.levelAfter > outcome.levelBefore) {
     return `${unit}が ${outcome.levelAfter} に上がりました！`;
   }
   if (outcome.levelAfter < outcome.levelBefore) {
     return `${unit}を ${outcome.levelAfter} に戻しました。`;
   }
-  return `次も${unit} ${outcome.levelAfter} です。`;
+  return `次も${current} です。`;
 }
 
 export function ResultScreen({
