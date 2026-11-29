@@ -7,7 +7,7 @@ import {
 } from '../arithmetic';
 import { makeCloud, normalizeAnswer, scoreCloud } from '../cloud';
 import { closeMismatch, flip, isCleared, makeDeck, nextMemoryLevel, pairsFor, startMemory } from '../memory';
-import { accuracy, isMatch, JUDGED_COUNT, makeSequence, nextN } from '../nback';
+import { isMatch, JUDGED_COUNT, makeSequence, MATCH_COUNT, nextN, scoreNBack } from '../nback';
 import { seededRandom, shuffle } from '../random';
 
 describe('random', () => {
@@ -91,28 +91,48 @@ describe('memory', () => {
     expect(flip(s, 0)).toBe(s);
   });
 
-  it('組の数の 1.5 倍以下の手数で上がる', () => {
-    expect(nextMemoryLevel(1, 9)).toBe(2);
-    expect(nextMemoryLevel(1, 10)).toBe(1);
+  it('組の数の 2 倍以下の手数で上がる', () => {
+    expect(nextMemoryLevel(1, 12)).toBe(2);
+    expect(nextMemoryLevel(1, 13)).toBe(1);
     expect(nextMemoryLevel(4, 1)).toBe(4);
   });
 });
 
 describe('n-back', () => {
-  it('長さは n と判定の数の和で、同じ記号が含まれる', () => {
-    const seq = makeSequence(2, seededRandom(5));
-    expect(seq).toHaveLength(2 + JUDGED_COUNT);
-    const matches = seq.filter((_, i) => isMatch(seq, 2, i)).length;
-    expect(matches).toBeGreaterThan(0);
-    expect(matches).toBeLessThan(JUDGED_COUNT);
+  it.each([1, 2, 3, 4])('n = %i の並びは、長さが n と判定の数の和で、同じ番がちょうど決めた数ある', (n) => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const seq = makeSequence(n, seededRandom(seed));
+      expect(seq).toHaveLength(n + JUDGED_COUNT);
+      expect(seq.filter((_, i) => isMatch(seq, n, i))).toHaveLength(MATCH_COUNT);
+    }
   });
 
-  it('正答率は、押したかどうかと一致した数の割合', () => {
+  it('得点は、同じ番で押せた割合と、違う番で押さなかった割合の平均', () => {
     const seq = ['A', 'B', 'A', 'C', 'C'];
-    // n = 2：判定するのは 2〜4 番目。一致するのは 2 番目だけ。
-    expect(accuracy(seq, 2, [false, false, true, false, false])).toBe(1);
-    expect(accuracy(seq, 2, [])).toBeCloseTo(2 / 3);
-    expect(accuracy(seq, 2, [false, false, false, true, true])).toBe(0);
+    // n = 2：判定するのは 2〜4 番目。同じなのは 2 番目だけ。
+    expect(scoreNBack(seq, 2, [false, false, true, false, false])).toEqual({
+      hits: 1,
+      matches: 1,
+      falseAlarms: 0,
+      nonMatches: 2,
+      score: 1,
+    });
+    expect(scoreNBack(seq, 2, [false, false, false, true, true]).score).toBe(0);
+    expect(scoreNBack(seq, 2, [false, false, true, true, false]).score).toBe(0.75);
+  });
+
+  it('何も押さなくても、毎回押しても、n は上がらない', () => {
+    const seq = makeSequence(1, seededRandom(3));
+    const never = scoreNBack(seq, 1, []);
+    const always = scoreNBack(
+      seq,
+      1,
+      seq.map(() => true),
+    );
+    expect(never.score).toBe(0.5);
+    expect(always.score).toBe(0.5);
+    expect(nextN(1, never.score)).toBe(1);
+    expect(nextN(1, always.score)).toBe(1);
   });
 
   it('8 割以上で上がり、5 割未満で下がる', () => {
@@ -143,6 +163,6 @@ describe('cloud', () => {
 
   it('重なる答えは 1 つと数え、初めての答えに 1 点足す', () => {
     const score = scoreCloud(['ひつじ', 'ヒツジ', '船', ' '], new Set(['船']));
-    expect(score).toEqual({ answers: 2, fresh: 1, points: 3 });
+    expect(score).toEqual({ answers: 2, fresh: 1, points: 3, freshAnswers: ['ひつじ'] });
   });
 });

@@ -35,10 +35,18 @@ describe('applyResult', () => {
     expect(c.outcome).toMatchObject({ newBest: true, levelAfter: 2 });
   });
 
-  it('n-back は正答率で n が変わる', () => {
-    const a = applyResult(emptyRecords(), { game: 'nback', n: 1, accuracy: 0.9 }, '2026-11-02');
+  it('n-back は得点で n が変わる', () => {
+    const a = applyResult(
+      emptyRecords(),
+      { game: 'nback', n: 1, result: { hits: 0, matches: 6, falseAlarms: 0, nonMatches: 14, score: 0.9 } },
+      '2026-11-02',
+    );
     expect(a.records.levels.nback).toBe(2);
-    const b = applyResult(a.records, { game: 'nback', n: 2, accuracy: 0.3 }, '2026-11-02');
+    const b = applyResult(
+      a.records,
+      { game: 'nback', n: 2, result: { hits: 0, matches: 6, falseAlarms: 0, nonMatches: 14, score: 0.3 } },
+      '2026-11-02',
+    );
     expect(b.outcome).toMatchObject({ levelBefore: 2, levelAfter: 1, newBest: true });
   });
 

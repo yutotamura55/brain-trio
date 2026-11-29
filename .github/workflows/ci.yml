@@ -38,12 +38,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       # Same packages as the Dockerfile.
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
       - run: scripts/build-apk.sh
-      # A debug APK for trying the pull request on a device. Each run signs it with a
-      # new debug key, so it cannot update an APK from another run.
+      # An APK for trying the pull request on a device. It is signed with the public
+      # debug key from the Expo template, so it is not for distribution.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: brain-trio-debug-apk
-          path: build/brain-trio-debug.apk
+          name: brain-trio-apk
+          path: build/brain-trio.apk
           retention-days: 7

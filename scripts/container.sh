@@ -19,8 +19,11 @@ docker build --quiet --tag "$image" - < "$repo_root/Dockerfile" >/dev/null
 uid="$(id -u)"
 gid="$(id -g)"
 cache_volume="brain-trio-build-cache-$uid"
-docker run --rm --user 0 --volume "$cache_volume:/cache" "$image" \
-  sh -c "install -d -o $uid -g $gid -m 700 /cache /cache/gradle /cache/home /cache/npm"
+# node_modules lives in its own volume, so the container's Linux packages never
+# mix with the host's.
+modules_volume="brain-trio-node-modules-$uid"
+docker run --rm --user 0 --volume "$cache_volume:/cache" --volume "$modules_volume:/modules" "$image" \
+  sh -c "install -d -o $uid -g $gid -m 700 /cache /cache/gradle /cache/home /cache/npm && chown $uid:$gid /modules"
 
 if [ "$#" -eq 0 ]; then
   set -- npm run check
@@ -31,11 +34,9 @@ if [ -t 0 ] && [ -t 1 ]; then
   tty_flags=(--interactive --tty)
 fi
 
-# node_modules lives in its own volume, so the container's Linux packages never
-# mix with the host's.
 exec docker run --rm "${tty_flags[@]}" \
   --user "$uid:$gid" \
   --volume "$repo_root:/work" \
   --volume "$cache_volume:/cache" \
-  --volume "brain-trio-node-modules-$uid:/work/node_modules" \
+  --volume "$modules_volume:/work/node_modules" \
   "$image" "$@"

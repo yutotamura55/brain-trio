@@ -66,12 +66,15 @@ export function isCleared(state: MemoryState): boolean {
   return state.matched.length === state.deck.length;
 }
 
-/** 手数が組の数の 1.5 倍以下なら、次の段階に上がる。 */
-export function nextMemoryLevel(level: number, moves: number): number {
-  const promoted = moves <= Math.floor(pairsFor(level) * 1.5);
-  return promoted ? Math.min(level + 1, MAX_MEMORY_LEVEL) : level;
+/**
+ * 次の段階に上がる手数。組の数の 2 倍とする。
+ * 見たカードを忘れない人でも、平均で組の数の約 1.5 倍の手数がかかるため、それより余裕を持たせる。
+ */
+export function promoteMovesFor(level: number): number {
+  return pairsFor(level) * 2;
 }
 
-export function promoteMovesFor(level: number): number {
-  return Math.floor(pairsFor(level) * 1.5);
+export function nextMemoryLevel(level: number, moves: number): number {
+  const promoted = moves <= promoteMovesFor(level);
+  return promoted ? Math.min(level + 1, MAX_MEMORY_LEVEL) : level;
 }

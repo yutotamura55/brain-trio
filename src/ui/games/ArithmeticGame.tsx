@@ -1,11 +1,58 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { makeProblems, PROBLEM_COUNT, promoteSecondsFor } from '../../domain/arithmetic';
+import { makeProblems, PROBLEM_COUNT, Problem, promoteSecondsFor } from '../../domain/arithmetic';
 import { Random } from '../../domain/random';
 import { Button, colors, Screen } from '../common';
 
 const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '消す', '0', '決定'];
+const MAX_DIGITS = 5;
+
+type State = {
+  startedAt: number | null;
+  index: number;
+  input: string;
+  correct: number;
+  lastWasRight: boolean | null;
+  /** 全問を答え終えた時刻。 */
+  finishedAt: number | null;
+};
+
+type Action = { type: 'start'; at: number } | { type: 'key'; key: string; at: number };
+
+const initial: State = { startedAt: null, index: 0, input: '', correct: 0, lastWasRight: null, finishedAt: null };
+
+/** キーを押すたびに、その時点の状態から次の状態を作る。続けて押しても古い値を使わない。 */
+function makeReducer(problems: Problem[]) {
+  return (state: State, action: Action): State => {
+    if (action.type === 'start') {
+      return state.startedAt === null ? { ...state, startedAt: action.at } : state;
+    }
+    if (state.startedAt === null || state.finishedAt !== null) {
+      return state;
+    }
+    const { key } = action;
+    if (key === '消す') {
+      return { ...state, input: state.input.slice(0, -1) };
+    }
+    if (key !== '決定') {
+      return state.input.length < MAX_DIGITS ? { ...state, input: state.input + key } : state;
+    }
+    if (state.input.length === 0) {
+      return state;
+    }
+    const right = Number(state.input) === problems[state.index].answer;
+    const last = state.index + 1 === PROBLEM_COUNT;
+    return {
+      ...state,
+      input: '',
+      correct: state.correct + (right ? 1 : 0),
+      lastWasRight: right,
+      index: last ? state.index : state.index + 1,
+      finishedAt: last ? action.at : null,
+    };
+  };
+}
 
 export function ArithmeticGame({
   level,
@@ -21,63 +68,38 @@ export function ArithmeticGame({
   onQuit: () => void;
 }) {
   const problems = useMemo(() => makeProblems(level, random), [level, random]);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [index, setIndex] = useState(0);
-  const [input, setInput] = useState('');
-  const [correct, setCorrect] = useState(0);
-  const [lastWasRight, setLastWasRight] = useState<boolean | null>(null);
-  const finished = useRef(false);
+  const reducer = useMemo(() => makeReducer(problems), [problems]);
+  const [state, dispatch] = useReducer(reducer, initial);
+  const reported = useRef(false);
 
-  const press = (key: string) => {
-    if (startedAt === null || finished.current) {
+  useEffect(() => {
+    if (state.finishedAt === null || state.startedAt === null || reported.current) {
       return;
     }
-    if (key === '消す') {
-      setInput(input.slice(0, -1));
-      return;
-    }
-    if (key !== '決定') {
-      if (input.length < 5) {
-        setInput(input + key);
-      }
-      return;
-    }
-    if (input.length === 0) {
-      return;
-    }
-    const right = Number(input) === problems[index].answer;
-    const nextCorrect = correct + (right ? 1 : 0);
-    setCorrect(nextCorrect);
-    setLastWasRight(right);
-    setInput('');
-    if (index + 1 === PROBLEM_COUNT) {
-      finished.current = true;
-      onFinish({ correct: nextCorrect, seconds: Math.round((now() - startedAt) / 100) / 10 });
-      return;
-    }
-    setIndex(index + 1);
-  };
+    reported.current = true;
+    onFinish({ correct: state.correct, seconds: Math.round((state.finishedAt - state.startedAt) / 100) / 10 });
+  }, [state, onFinish]);
 
-  const problem = problems[index];
+  const problem = problems[state.index];
   return (
-    <Screen title={`暗算 20 問（段階 ${level}）`} onBack={onQuit}>
-      {startedAt === null ? (
+    <Screen title={`暗算 ${PROBLEM_COUNT} 問（段階 ${level}）`} onBack={onQuit}>
+      {state.startedAt === null ? (
         <View style={styles.intro}>
-          <Text style={styles.text}>20 問を解く時間を計ります。</Text>
+          <Text style={styles.text}>{PROBLEM_COUNT} 問を解く時間を計ります。</Text>
           <Text style={styles.text}>全問正解で {promoteSecondsFor(level)} 秒以内なら、次の段階に上がります。</Text>
-          <Button label="スタート" onPress={() => setStartedAt(now())} />
+          <Button label="スタート" onPress={() => dispatch({ type: 'start', at: now() })} />
         </View>
       ) : (
         <View style={styles.play}>
           <Text style={styles.progress}>
-            {index + 1} / {PROBLEM_COUNT}
-            {lastWasRight === null ? '' : lastWasRight ? '  ○ 正解' : '  × 不正解'}
+            {state.index + 1} / {PROBLEM_COUNT}
+            {state.lastWasRight === null ? '' : state.lastWasRight ? '  ○ 正解' : '  × 不正解'}
           </Text>
           <Text style={styles.problem} accessibilityLabel="問題">
             {problem.left} {problem.operator} {problem.right} =
           </Text>
           <Text style={styles.answer} accessibilityLabel="入力した答え">
-            {input === '' ? '　' : input}
+            {state.input === '' ? '　' : state.input}
           </Text>
           <View style={styles.pad}>
             {KEYS.map((key) => (
@@ -85,7 +107,7 @@ export function ArithmeticGame({
                 key={key}
                 accessibilityRole="button"
                 accessibilityLabel={key}
-                onPress={() => press(key)}
+                onPress={() => dispatch({ type: 'key', key, at: now() })}
                 style={({ pressed }) => [styles.key, key === '決定' && styles.enter, pressed && styles.pressed]}
               >
                 <Text style={[styles.keyText, key === '決定' && styles.enterText]}>{key}</Text>

@@ -45,14 +45,19 @@ export type CloudScore = {
   points: number;
 };
 
+export type CloudScoring = CloudScore & {
+  /** これまでに出していない答え（normalizeAnswer の形）。記録に足す。 */
+  freshAnswers: string[];
+};
+
 /** 答えの一覧を採点する。history はこれまでに出した答え（正規化した形）。 */
-export function scoreCloud(answers: readonly string[], history: ReadonlySet<string>): CloudScore {
-  const unique = new Set(answers.map(normalizeAnswer).filter((a) => a.length > 0));
-  let fresh = 0;
-  unique.forEach((answer) => {
-    if (!history.has(answer)) {
-      fresh++;
-    }
-  });
-  return { answers: unique.size, fresh, points: unique.size + fresh };
+export function scoreCloud(answers: readonly string[], history: ReadonlySet<string>): CloudScoring {
+  const unique = [...new Set(answers.map(normalizeAnswer).filter((a) => a.length > 0))];
+  const freshAnswers = unique.filter((answer) => !history.has(answer));
+  return {
+    answers: unique.length,
+    fresh: freshAnswers.length,
+    points: unique.length + freshAnswers.length,
+    freshAnswers,
+  };
 }

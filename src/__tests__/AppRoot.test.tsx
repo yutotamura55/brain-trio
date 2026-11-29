@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { AppRoot } from '../AppRoot';
+import { makeProblems } from '../domain/arithmetic';
+import { CLOUD_SECONDS } from '../domain/cloud';
 import { makeDeck } from '../domain/memory';
 import { seededRandom } from '../domain/random';
-import { memoryStorage } from '../storage/recordsStore';
+import { KeyValueStorage, memoryStorage } from '../storage/recordsStore';
 import { MISMATCH_MS } from '../ui/games/MemoryGame';
 
 const NOW = new Date(2026, 10, 2, 9, 0).getTime();
@@ -63,5 +65,81 @@ describe('AppRoot', () => {
     expect(await screen.findByText(/記録を読み込めませんでした/)).toBeTruthy();
     expect(screen.queryByLabelText('神経衰弱')).toBeNull();
     expect(storage.data['records.v1']).toBe('{broken');
+  });
+
+  it('暗算 20 問を全部正しく答えると、かかった秒数と段階が出る', async () => {
+    let clock = NOW;
+    await render(<AppRoot storage={memoryStorage()} random={seededRandom(7)} now={() => clock} />);
+    await fireEvent.press(await screen.findByLabelText('暗算 20 問'));
+    await fireEvent.press(screen.getByText('スタート'));
+    for (const problem of makeProblems(1, seededRandom(7))) {
+      for (const digit of String(problem.answer)) {
+        await fireEvent.press(screen.getByLabelText(digit));
+      }
+      clock += 1000;
+      await fireEvent.press(screen.getByLabelText('決定'));
+    }
+    expect(await screen.findByText('20 / 20 問 正解')).toBeTruthy();
+    expect(screen.getByText('20 秒')).toBeTruthy();
+    expect(screen.getByText('段階が 2 に上がりました！')).toBeTruthy();
+  });
+
+  it('雲の連想は、時間切れのときに入力欄に残っていた答えも数える', async () => {
+    jest.useFakeTimers();
+    try {
+      let clock = NOW;
+      await render(<AppRoot storage={memoryStorage()} random={seededRandom(3)} now={() => clock} />);
+      await fireEvent.press(await screen.findByLabelText('雲の連想'));
+      await fireEvent.press(screen.getByText(`${CLOUD_SECONDS} 秒スタート`));
+      await fireEvent.changeText(screen.getByLabelText('答え'), 'ひつじ');
+      await fireEvent.press(screen.getByText('追加'));
+      await fireEvent.changeText(screen.getByLabelText('答え'), 'くじら');
+      clock += CLOUD_SECONDS * 1000;
+      await act(() => jest.advanceTimersByTime(250));
+      expect(await screen.findByText('4 点')).toBeTruthy();
+      expect(screen.getByText('答え 2 個（うち初めての答え 2 個）')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('保存に失敗したら、メニューに戻っても知らせ、次の保存が成功すると消す', async () => {
+    const data: Record<string, string> = {};
+    let failing = true;
+    const storage: KeyValueStorage = {
+      getItem: async (key) => data[key] ?? null,
+      setItem: async (key, value) => {
+        if (failing) throw new Error('disk full');
+        data[key] = value;
+      },
+    };
+    await render(<AppRoot storage={storage} random={seededRandom(42)} now={() => NOW} />);
+    // 画面と同じ順に乱数を使い、1 回目（段階 1）と 2 回目（段階 2）の並びを再現する。
+    const random = seededRandom(42);
+    const decks = [makeDeck(1, random), makeDeck(2, random)];
+    const playMemory = async (deck: ReturnType<typeof makeDeck>) => {
+      await fireEvent.press(await screen.findByLabelText('神経衰弱'));
+      const cards = screen.getAllByLabelText('伏せたカード');
+      const done = new Set<number>();
+      for (let i = 0; i < deck.length; i++) {
+        if (done.has(i)) continue;
+        const j = deck.findIndex((c, k) => k !== i && c.symbol === deck[i].symbol);
+        await fireEvent.press(cards[i]);
+        await fireEvent.press(cards[j]);
+        done.add(i).add(j);
+      }
+    };
+    await playMemory(decks[0]);
+    expect(await screen.findByText(/記録を保存できませんでした/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('メニューへ'));
+    expect(screen.getByText(/記録を保存できませんでした/)).toBeTruthy();
+    expect(data['records.v1']).toBeUndefined();
+
+    failing = false;
+    await playMemory(decks[1]);
+    expect(await screen.findByText('結果')).toBeTruthy();
+    await act(async () => {});
+    expect(screen.queryByText(/記録を保存できませんでした/)).toBeNull();
+    expect(JSON.parse(data['records.v1']).plays.memory).toBe(2);
   });
 });

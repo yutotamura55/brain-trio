@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { PROBLEM_COUNT } from '../domain/arithmetic';
 import { GameResult, Outcome } from '../domain/records';
-import { Button, colors, Screen } from './common';
+import { Button, colors, SaveFailedNotice, Screen } from './common';
 
 function scoreLines(result: GameResult, outcome: Outcome): string[] {
   switch (result.game) {
@@ -10,11 +11,15 @@ function scoreLines(result: GameResult, outcome: Outcome): string[] {
       return s === undefined ? [] : [`${s.points} 点`, `答え ${s.answers} 個（うち初めての答え ${s.fresh} 個）`];
     }
     case 'arithmetic':
-      return [`${result.correct} / 20 問 正解`, `${result.seconds} 秒`];
+      return [`${result.correct} / ${PROBLEM_COUNT} 問 正解`, `${result.seconds} 秒`];
     case 'memory':
       return [`${result.moves} 手でそろえました`];
     case 'nback':
-      return [`正答率 ${Math.round(result.accuracy * 100)}%`];
+      return [
+        `得点 ${Math.round(result.result.score * 100)}%`,
+        `「同じ」を見つけた ${result.result.hits} / ${result.result.matches} 回`,
+        `違うのに押した ${result.result.falseAlarms} / ${result.result.nonMatches} 回`,
+      ];
   }
 }
 
@@ -48,10 +53,8 @@ export function ResultScreen({
   const level = levelLine(result, outcome);
   return (
     <Screen title="結果" onBack={onHome}>
+      {saveFailed && <SaveFailedNotice />}
       <View style={styles.box}>
-        {saveFailed && (
-          <Text style={styles.error}>記録を保存できませんでした。アプリを開き直すと、今回の記録は残っていません。</Text>
-        )}
         {scoreLines(result, outcome).map((line, i) => (
           <Text key={line} style={i === 0 ? styles.main : styles.sub}>
             {line}
@@ -71,7 +74,6 @@ export function ResultScreen({
 
 const styles = StyleSheet.create({
   box: { backgroundColor: colors.card, borderRadius: 16, padding: 20, gap: 8, alignItems: 'center' },
-  error: { fontSize: 14, color: colors.bad },
   main: { fontSize: 36, fontWeight: 'bold', color: colors.text },
   sub: { fontSize: 18, color: colors.text },
   best: { fontSize: 22, fontWeight: 'bold', color: colors.good },

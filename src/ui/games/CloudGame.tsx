@@ -47,6 +47,7 @@ export function CloudGame({
   const [answers, setAnswers] = useState<string[]>([]);
   const finished = useRef(false);
   const answersRef = useRef<string[]>([]);
+  const textRef = useRef('');
 
   useEffect(() => {
     if (startedAt === null) {
@@ -58,15 +59,22 @@ export function CloudGame({
       if (left === 0 && !finished.current) {
         finished.current = true;
         clearInterval(timer);
-        onFinish(answersRef.current);
+        // 時間切れのときに入力欄に残っている答えも数える。
+        const pending = textRef.current.trim();
+        onFinish(pending.length > 0 ? [...answersRef.current, pending] : answersRef.current);
       }
     }, 250);
     return () => clearInterval(timer);
   }, [startedAt, now, onFinish]);
 
+  const changeText = (value: string) => {
+    textRef.current = value;
+    setText(value);
+  };
+
   const add = () => {
     const answer = text.trim();
-    setText('');
+    changeText('');
     if (answer.length === 0) {
       return;
     }
@@ -86,7 +94,7 @@ export function CloudGame({
         <CloudShape puffs={puffs} size={cloudSize} />
       </View>
       {startedAt === null ? (
-        <Button label="60 秒スタート" onPress={() => setStartedAt(now())} />
+        <Button label={`${CLOUD_SECONDS} 秒スタート`} onPress={() => setStartedAt(now())} />
       ) : (
         <View style={styles.play}>
           <Text style={styles.timer} accessibilityLabel={`残り ${remaining} 秒`}>
@@ -95,7 +103,7 @@ export function CloudGame({
           <View style={styles.inputRow}>
             <TextInput
               value={text}
-              onChangeText={setText}
+              onChangeText={changeText}
               onSubmitEditing={add}
               submitBehavior="submit"
               placeholder="例：ひつじ"

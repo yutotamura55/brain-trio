@@ -2,13 +2,20 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { GameId, Records } from '../domain/records';
 import { currentStreak } from '../domain/streak';
-import { colors, Screen } from './common';
+import { CLOUD_SECONDS } from '../domain/cloud';
+import { PROBLEM_COUNT } from '../domain/arithmetic';
+import { colors, SaveFailedNotice, Screen } from './common';
 
 type GameInfo = { id: GameId; name: string; area: string; summary: string };
 
 export const GAMES: GameInfo[] = [
-  { id: 'cloud', name: '雲の連想', area: '発想力', summary: '雲の形が何に見えるかを、60 秒でいくつも挙げる' },
-  { id: 'arithmetic', name: '暗算 20 問', area: '計算', summary: '足し算・引き算・掛け算を速く解く' },
+  {
+    id: 'cloud',
+    name: '雲の連想',
+    area: '発想力',
+    summary: `雲の形が何に見えるかを、${CLOUD_SECONDS} 秒でいくつも挙げる`,
+  },
+  { id: 'arithmetic', name: `暗算 ${PROBLEM_COUNT} 問`, area: '計算', summary: '足し算・引き算・掛け算を速く解く' },
   { id: 'memory', name: '神経衰弱', area: '暗記', summary: '同じ絵のカードを、少ない手数でそろえる' },
   { id: 'nback', name: 'n-back', area: '暗記', summary: '出てくる記号が n 個前と同じかを答える' },
 ];
@@ -29,16 +36,19 @@ function levelLabel(game: GameId, records: Records): string {
 export function HomeScreen({
   records,
   today,
+  saveFailed,
   onSelect,
 }: {
   records: Records;
   today: string;
+  saveFailed: boolean;
   onSelect: (game: GameId) => void;
 }) {
   const streak = currentStreak(records.streak, today);
   const playedToday = records.streak.lastPlayedOn === today;
   return (
     <Screen title="brain-trio">
+      {saveFailed && <SaveFailedNotice />}
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.streak} accessibilityLabel={`連続 ${streak} 日`}>
           <Text style={styles.streakNumber}>🔥 {streak} 日</Text>

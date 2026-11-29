@@ -9,7 +9,7 @@ Read the workspace AGENTS.md before working here.
 
 ## Verification
 
-Run `npm run check` (Prettier, ESLint, TypeScript, Jest) before every commit. CI runs the same command and then builds a debug APK with `scripts/build-apk.sh`.
+Run `npm run check` (Prettier, ESLint, TypeScript, Jest) before every commit. CI runs the same command and then builds an APK with `scripts/build-apk.sh`.
 
 Without a host Node, JDK 17, and Android SDK, run the same commands through `scripts/container.sh` (Docker). Emulator and device checks run on the host. State unexecuted device checks in the pull request.
 

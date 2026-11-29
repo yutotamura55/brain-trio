@@ -28,10 +28,11 @@ RUN mkdir -p "$ANDROID_HOME/cmdline-tools" \
 ENV PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
 
 # The versions React Native 0.88 asks for (node_modules/react-native/gradle/libs.versions.toml).
+# Expo modules also ask for build-tools 36.0.0.
 # The SDK is read-only for the build user, so a missing package fails the build
 # instead of being downloaded into a throwaway container on every run.
 RUN yes | sdkmanager --licenses >/dev/null \
- && sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1" >/dev/null
+ && sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1" >/dev/null
 
 # The build runs as the host user, so generated files stay theirs. That UID has
 # no passwd entry, so HOME and the caches live in the cache volume.

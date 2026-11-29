@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { accuracy, makeSequence } from '../../domain/nback';
+import { makeSequence, MATCH_COUNT, NBackScore, scoreNBack } from '../../domain/nback';
 import { Random } from '../../domain/random';
 import { Button, colors, Screen } from '../common';
 
@@ -18,7 +18,7 @@ export function NBackGame({
 }: {
   n: number;
   random: Random;
-  onFinish: (accuracy: number) => void;
+  onFinish: (result: NBackScore) => void;
   onQuit: () => void;
 }) {
   const sequence = useMemo(() => makeSequence(n, random), [n, random]);
@@ -50,7 +50,7 @@ export function NBackGame({
       }
       if (!finished.current) {
         finished.current = true;
-        onFinish(accuracy(sequence, n, answered.current));
+        onFinish(scoreNBack(sequence, n, answered.current));
       }
     }, STEP_MS);
     return () => clearTimeout(timer);
@@ -70,7 +70,11 @@ export function NBackGame({
         <View style={styles.intro}>
           <Text style={styles.text}>記号が 1 つずつ出ます。</Text>
           <Text style={styles.text}>今の記号が {n} 個前と同じなら「同じ」を押します。違うときは何も押しません。</Text>
-          <Text style={styles.text}>正答率が 8 割以上なら n が 1 つ上がります。</Text>
+          <Text style={styles.text}>
+            {sequence.length - n} 回のうち {MATCH_COUNT} 回が「同じ」です。
+            同じときに押せた割合と、違うときに押さなかった割合の平均が得点です。
+          </Text>
+          <Text style={styles.text}>得点が 8 割以上なら n が 1 つ上がり、5 割未満なら 1 つ下がります。</Text>
           <Button label="スタート" onPress={() => setStarted(true)} />
         </View>
       ) : (
