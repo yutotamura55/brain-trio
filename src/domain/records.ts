@@ -1,13 +1,16 @@
-import { ArithmeticResult, isBetterArithmetic, MAX_ARITHMETIC_LEVEL, nextArithmeticLevel } from './arithmetic';
+import {
+  ArithmeticResult,
+  isBetterArithmetic,
+  MAX_ARITHMETIC_LEVEL,
+  nextArithmeticLevel,
+  PROBLEM_COUNT,
+} from './arithmetic';
 import { CloudScore, scoreCloud } from './cloud';
 import { MAX_MEMORY_LEVEL, nextMemoryLevel } from './memory';
 import { MAX_N, nextN, NBackScore } from './nback';
 import { emptyStreak, recordPlay, Streak } from './streak';
 
 export type GameId = 'cloud' | 'arithmetic' | 'memory' | 'nback';
-
-/** これまでに出した雲の答えを覚えておく上限。古いものから忘れる。 */
-export const CLOUD_HISTORY_LIMIT = 2000;
 
 export type Records = {
   version: 1;
@@ -22,6 +25,7 @@ export type Records = {
     nback: Record<string, { score: number }>;
   };
   /** これまでに出した雲の答え（normalizeAnswer の形）。 */
+  /** これまでに出した雲の答え（normalizeAnswer の形）。「初めての答え」を判定するため、消さずに足していく。 */
   cloudHistory: string[];
   plays: Record<GameId, number>;
 };
@@ -67,7 +71,7 @@ export function applyResult(
       const history = new Set(records.cloudHistory);
       const { freshAnswers, ...cloudScore } = scoreCloud(result.answers, history);
       const newBest = records.best.cloud === null || cloudScore.points > records.best.cloud.points;
-      const cloudHistory = [...records.cloudHistory, ...freshAnswers].slice(-CLOUD_HISTORY_LIMIT);
+      const cloudHistory = [...records.cloudHistory, ...freshAnswers];
       return {
         records: {
           ...base,
@@ -170,9 +174,13 @@ function isRecords(value: unknown): value is Records {
     isLevel(v.levels.nback, MAX_N) &&
     isObject(v.best) &&
     (v.best.cloud === null || isCount(v.best.cloud?.points)) &&
-    entriesAre(v.best.arithmetic, (b) => isCount(b.correct) && isFiniteNumber(b.seconds)) &&
+    entriesAre(
+      v.best.arithmetic,
+      (b) =>
+        isCount(b.correct) && (b.correct as number) <= PROBLEM_COUNT && isFiniteNumber(b.seconds) && b.seconds >= 0,
+    ) &&
     entriesAre(v.best.memory, (b) => isCount(b.moves)) &&
-    entriesAre(v.best.nback, (b) => isFiniteNumber(b.score)) &&
+    entriesAre(v.best.nback, (b) => isFiniteNumber(b.score) && b.score >= 0 && b.score <= 1) &&
     Array.isArray(v.cloudHistory) &&
     v.cloudHistory.every((a) => typeof a === 'string') &&
     GAME_IDS.every((game) => isCount(v.plays?.[game]))
@@ -197,8 +205,14 @@ function isLevel(value: unknown, max: number): value is number {
   return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 }
 
+/** 実在する暦日の YYYY-MM-DD か。 */
 function isDateKey(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function entriesAre(value: unknown, check: (entry: Record<string, unknown>) => boolean): boolean {

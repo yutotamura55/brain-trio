@@ -1,4 +1,4 @@
-import { applyResult, CLOUD_HISTORY_LIMIT, emptyRecords, parseRecords } from '../records';
+import { applyResult, emptyRecords, parseRecords } from '../records';
 
 describe('applyResult', () => {
   it('遊ぶと回数と連続日数が増え、元の記録は変えない', () => {
@@ -60,12 +60,13 @@ describe('applyResult', () => {
     expect(b.records.cloudHistory).toEqual(['ひつじ', '船', 'くじら']);
   });
 
-  it('雲の答えの記録は上限で古いものから消す', () => {
-    const r = { ...emptyRecords(), cloudHistory: Array.from({ length: CLOUD_HISTORY_LIMIT }, (_, i) => `a${i}`) };
-    const { records } = applyResult(r, { game: 'cloud', answers: ['新しい'] }, '2026-11-02');
-    expect(records.cloudHistory).toHaveLength(CLOUD_HISTORY_LIMIT);
-    expect(records.cloudHistory[0]).toBe('a1');
-    expect(records.cloudHistory.at(-1)).toBe('新しい');
+  it('雲の答えは、ほかの答えをたくさん出した後も、出したことのある答えとして数える', () => {
+    let records = applyResult(emptyRecords(), { game: 'cloud', answers: ['ひつじ'] }, '2026-11-02').records;
+    const others = Array.from({ length: 3000 }, (_, i) => `a${i}`);
+    records = applyResult(records, { game: 'cloud', answers: others }, '2026-11-02').records;
+    const again = applyResult(records, { game: 'cloud', answers: ['ヒツジ'] }, '2026-11-03');
+    expect(again.outcome.cloudScore).toEqual({ answers: 1, fresh: 0, points: 1 });
+    expect(again.records.cloudHistory).toHaveLength(3001);
   });
 });
 
@@ -88,5 +89,24 @@ describe('parseRecords', () => {
     expect(parseRecords(JSON.stringify(withoutBest))).toBeNull();
     const missingPlay = { ...emptyRecords(), plays: { cloud: 0, arithmetic: 0, memory: 0 } };
     expect(parseRecords(JSON.stringify(missingPlay))).toBeNull();
+  });
+
+  it.each([
+    ['暗算の正答数が問題数を超える', { arithmetic: { '1': { correct: 21, seconds: 30 } } }],
+    ['暗算の秒数が負', { arithmetic: { '1': { correct: 20, seconds: -1 } } }],
+    ['n-back の得点が 1 を超える', { nback: { '1': { score: 1.5 } } }],
+  ])('自己ベストの値が範囲の外なら null にする（%s）', (_, best) => {
+    const records = { ...emptyRecords(), best: { ...emptyRecords().best, ...best } };
+    expect(parseRecords(JSON.stringify(records))).toBeNull();
+  });
+
+  it.each(['2026-99-99', '2026-02-30'])('最後に遊んだ日が実在しない日付（%s）なら null にする', (date) => {
+    const records = { ...emptyRecords(), streak: { count: 3, lastPlayedOn: date } };
+    expect(parseRecords(JSON.stringify(records))).toBeNull();
+  });
+
+  it('2 月 29 日は、うるう年なら受け入れる', () => {
+    const records = { ...emptyRecords(), streak: { count: 3, lastPlayedOn: '2028-02-29' } };
+    expect(parseRecords(JSON.stringify(records))).toEqual(records);
   });
 });

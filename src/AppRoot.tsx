@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { AppState, StyleSheet, Text } from 'react-native';
 
 import { localDateKey } from './domain/dates';
 import { Random } from './domain/random';
@@ -59,6 +59,17 @@ export function AppRoot({ storage, random, now }: AppDeps) {
       active = false;
     };
   }, [storage]);
+
+  // 今日の日付は描画のたびに計算する。日をまたいで前面に戻ったときに、連続日数の表示を計算し直す。
+  const [, setActivatedAt] = useState(0);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setActivatedAt(now());
+      }
+    });
+    return () => subscription.remove();
+  }, [now]);
 
   const goHome = useCallback(() => setView({ name: 'home' }), []);
   const play = useCallback((game: GameId) => {
@@ -126,6 +137,7 @@ export function AppRoot({ storage, random, now }: AppDeps) {
         <ResultScreen
           result={view.result}
           outcome={view.outcome}
+          records={records}
           saveFailed={saveFailed}
           onAgain={() => play(view.result.game)}
           onHome={goHome}

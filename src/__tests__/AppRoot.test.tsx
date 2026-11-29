@@ -84,6 +84,32 @@ describe('AppRoot', () => {
     expect(screen.getByText('段階が 2 に上がりました！')).toBeTruthy();
   });
 
+  it('自己ベストを更新しなかった回も、結果画面に自己ベストを出す', async () => {
+    let clock = NOW;
+    await render(<AppRoot storage={memoryStorage()} random={seededRandom(7)} now={() => clock} />);
+    // 画面と同じ順に乱数を使い、2 回分の問題を再現する。
+    const random = seededRandom(7);
+    const rounds = [makeProblems(1, random), makeProblems(1, random)];
+    for (const [i, problems] of rounds.entries()) {
+      await fireEvent.press(await screen.findByLabelText('暗算 20 問'));
+      await fireEvent.press(screen.getByText('スタート'));
+      for (const problem of problems) {
+        for (const digit of String(problem.answer)) {
+          await fireEvent.press(screen.getByLabelText(digit));
+        }
+        clock += i === 0 ? 3000 : 4000;
+        await fireEvent.press(screen.getByLabelText('決定'));
+      }
+      if (i === 0) {
+        expect(await screen.findByText('🎉 自己ベスト更新！')).toBeTruthy();
+        await fireEvent.press(screen.getByText('メニューへ'));
+      }
+    }
+    expect(await screen.findByText('80 秒')).toBeTruthy();
+    expect(screen.queryByText('🎉 自己ベスト更新！')).toBeNull();
+    expect(screen.getByText('段階 1 の自己ベスト 20 / 20 問・60 秒')).toBeTruthy();
+  });
+
   it('雲の連想は、時間切れのときに入力欄に残っていた答えも数える', async () => {
     jest.useFakeTimers();
     try {

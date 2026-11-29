@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PROBLEM_COUNT } from '../domain/arithmetic';
-import { GameResult, Outcome } from '../domain/records';
+import { GameResult, Outcome, Records } from '../domain/records';
 import { Button, colors, SaveFailedNotice, Screen } from './common';
 
 function scoreLines(result: GameResult, outcome: Outcome): string[] {
@@ -23,6 +23,30 @@ function scoreLines(result: GameResult, outcome: Outcome): string[] {
   }
 }
 
+/** 遊んだゲーム（段階ごとのものは遊んだ段階）の自己ベスト。今回の結果を足した後の記録から読む。 */
+function bestLine(result: GameResult, records: Records): string | null {
+  switch (result.game) {
+    case 'cloud': {
+      const best = records.best.cloud;
+      return best === null ? null : `自己ベスト ${best.points} 点`;
+    }
+    case 'arithmetic': {
+      const best = records.best.arithmetic[String(result.level)];
+      return best === undefined
+        ? null
+        : `段階 ${result.level} の自己ベスト ${best.correct} / ${PROBLEM_COUNT} 問・${best.seconds} 秒`;
+    }
+    case 'memory': {
+      const best = records.best.memory[String(result.level)];
+      return best === undefined ? null : `段階 ${result.level} の自己ベスト ${best.moves} 手`;
+    }
+    case 'nback': {
+      const best = records.best.nback[String(result.n)];
+      return best === undefined ? null : `n = ${result.n} の自己ベスト 得点 ${Math.round(best.score * 100)}%`;
+    }
+  }
+}
+
 function levelLine(result: GameResult, outcome: Outcome): string | null {
   if (result.game === 'cloud') {
     return null;
@@ -40,17 +64,20 @@ function levelLine(result: GameResult, outcome: Outcome): string | null {
 export function ResultScreen({
   result,
   outcome,
+  records,
   saveFailed,
   onAgain,
   onHome,
 }: {
   result: GameResult;
   outcome: Outcome;
+  records: Records;
   saveFailed: boolean;
   onAgain: () => void;
   onHome: () => void;
 }) {
   const level = levelLine(result, outcome);
+  const best = bestLine(result, records);
   return (
     <Screen title="結果" onBack={onHome}>
       {saveFailed && <SaveFailedNotice />}
@@ -60,7 +87,11 @@ export function ResultScreen({
             {line}
           </Text>
         ))}
-        {outcome.newBest && <Text style={styles.best}>🎉 自己ベスト更新！</Text>}
+        {outcome.newBest ? (
+          <Text style={styles.best}>🎉 自己ベスト更新！</Text>
+        ) : (
+          best !== null && <Text style={styles.sub}>{best}</Text>
+        )}
         {level !== null && <Text style={styles.sub}>{level}</Text>}
         <Text style={styles.sub}>🔥 連続 {outcome.streak} 日</Text>
       </View>
