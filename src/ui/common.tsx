@@ -2,6 +2,9 @@ import { ReactNode, useEffect } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+/** 画面の本文の左右の余白。 */
+export const SCREEN_PADDING = 16;
+
 export const colors = {
   background: '#F4F7FB',
   card: '#FFFFFF',
@@ -85,7 +88,7 @@ const styles = StyleSheet.create({
   back: { paddingVertical: 4 },
   backText: { fontSize: 16, color: colors.primary },
   title: { flex: 1, fontSize: 22, fontWeight: 'bold', color: colors.text },
-  body: { flex: 1, paddingHorizontal: 16, paddingBottom: 16 },
+  body: { flex: 1, paddingHorizontal: SCREEN_PADDING, paddingBottom: 16 },
   saveFailed: { fontSize: 14, color: colors.bad, marginBottom: 12 },
   button: {
     backgroundColor: colors.primary,

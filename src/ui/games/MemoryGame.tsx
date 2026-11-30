@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 
 import { closeMismatch, flip, isCleared, makeDeck, pairsFor, promoteMovesFor, startMemory } from '../../domain/memory';
 import { Random } from '../../domain/random';
-import { colors, Screen } from '../common';
+import { colors, Screen, SCREEN_PADDING } from '../common';
 
 /** カードの間の幅。 */
 const GAP = 8;
@@ -46,9 +46,9 @@ export function MemoryGame({
 
   const columns = pairsFor(level) <= 8 ? 4 : 5;
   // 折り返す並びで縦横比（aspectRatio）を使うと、中身を置く高さと見た目の高さがずれ、記号が下に寄った。
-  // そのため、画面の幅から 1 枚の幅と高さを数で求める。16 は画面の左右の余白。
+  // そのため、画面の幅から 1 枚の幅と高さを数で求める。
   const { width } = useWindowDimensions();
-  const cardWidth = Math.floor((width - 16 * 2 - GAP * (columns - 1)) / columns);
+  const cardWidth = Math.floor((width - SCREEN_PADDING * 2 - GAP * (columns - 1)) / columns);
   const cardHeight = Math.round(cardWidth / CARD_ASPECT);
   return (
     <Screen title={`神経衰弱（段階 ${level}）`} onBack={onQuit}>
