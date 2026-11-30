@@ -129,6 +129,29 @@ describe('AppRoot', () => {
     }
   });
 
+  it('雲の連想は、入力の直後に決定しても、描画を待たずにその答えを数える', async () => {
+    jest.useFakeTimers();
+    try {
+      let clock = NOW;
+      await render(<AppRoot storage={memoryStorage()} random={seededRandom(3)} now={() => clock} />);
+      await fireEvent.press(await screen.findByLabelText('雲の連想'));
+      await fireEvent.press(screen.getByText(`${CLOUD_SECONDS} 秒スタート`));
+      const input = screen.getByLabelText('答え');
+      // 入力と決定を 1 つの act に入れ、その間に描画が入らないようにする。
+      await act(async () => {
+        input.props.onChangeText('ひつじ');
+        input.props.onSubmitEditing();
+        input.props.onChangeText('くじら');
+        input.props.onSubmitEditing();
+      });
+      clock += CLOUD_SECONDS * 1000;
+      await act(() => jest.advanceTimersByTime(250));
+      expect(await screen.findByText('答え 2 個（うち初めての答え 2 個）')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('保存に失敗したら、メニューに戻っても知らせ、次の保存が成功すると消す', async () => {
     const data: Record<string, string> = {};
     let failing = true;

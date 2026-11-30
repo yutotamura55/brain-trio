@@ -85,7 +85,13 @@ export function ResultScreen({
       {saveFailed && <SaveFailedNotice />}
       <View style={styles.box}>
         {scoreLines(result, outcome).map((line, i) => (
-          <Text key={line} style={i === 0 ? styles.main : styles.sub}>
+          <Text
+            key={line}
+            style={i === 0 ? styles.main : styles.sub}
+            // 端末の幅が狭くても主な結果を 1 行に収める。
+            numberOfLines={i === 0 ? 1 : undefined}
+            adjustsFontSizeToFit={i === 0}
+          >
             {line}
           </Text>
         ))}
@@ -107,7 +113,7 @@ export function ResultScreen({
 
 const styles = StyleSheet.create({
   box: { backgroundColor: colors.card, borderRadius: 16, padding: 20, gap: 8, alignItems: 'center' },
-  main: { fontSize: 36, fontWeight: 'bold', color: colors.text },
+  main: { fontSize: 36, fontWeight: 'bold', color: colors.text, textAlign: 'center' },
   sub: { fontSize: 18, color: colors.text },
   best: { fontSize: 22, fontWeight: 'bold', color: colors.good },
   actions: { gap: 12, marginTop: 24 },
